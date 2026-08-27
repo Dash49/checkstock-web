@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CheckStock — เทียบสต็อก Shopee กับหน้าร้าน</title>
+  <meta name="description" content="ตัวกลางเทียบสต็อกระหว่าง Shopee กับโปรแกรม POS หน้าร้าน (ตัวจำลอง ทำงานในเครื่อง)">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+
+  <link rel="stylesheet" href="assets/css/tokens.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/layout.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ================= แถบบน ================= -->
+  <header class="topbar">
+    <div class="topbar__inner">
+      <div class="brand">
+        <div class="brand__mark" aria-hidden="true">CS</div>
+        <div class="brand__text">
+          <h1>เทียบสต็อก Shopee กับหน้าร้าน</h1>
+          <span class="brand__sub">CheckStock · local prototype</span>
+        </div>
+      </div>
+      <div class="topbar__actions">
+        <button type="button" class="btn btn--primary" id="recheck">
+          <span class="btn__glyph" aria-hidden="true">↻</span> เช็คใหม่
+        </button>
+        <button type="button" class="btn" id="exportCsv">
+          <span class="btn__glyph" aria-hidden="true">↓</span> ส่งออก CSV
+        </button>
+        <button type="button" class="btn btn--icon btn--ghost" id="themeToggle"
+                title="สลับโหมดสว่าง / มืด" aria-label="สลับโหมดสว่าง / มืด">
+          <span class="btn__glyph" aria-hidden="true">◐</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <!-- ---------- แถบข้อมูล snapshot ---------- -->
+    <div class="meta-row" id="metaRow"></div>
+
+    <!-- ---------- ตัวเลขสรุป ---------- -->
+    <section class="section">
+      <div class="kpi-grid" id="kpiGrid"></div>
+    </section>
+
+    <!-- ---------- สัดส่วนสถานะ ---------- -->
+    <section class="section">
+      <div class="card">
+        <div class="section__head">
+          <h2>สัดส่วนสถานะ</h2>
+          <span class="eyebrow">คลิกที่แถบหรือชื่อสถานะเพื่อกรองตาราง</span>
+        </div>
+        <div class="statusbar" id="statusBar" role="img" aria-label="สัดส่วนรายการแยกตามสถานะ"></div>
+        <div class="legend" id="statusLegend"></div>
+      </div>
+    </section>
+
+    <!-- ---------- ตารางผล + แผงข้าง ---------- -->
+    <section class="section split">
+
+      <div class="card card--flush">
+        <div class="toolbar">
+          <label class="field">
+            <span class="field__label">ค้นหา</span>
+            <input type="search" id="search" placeholder="SKU, ชื่อสินค้า, บาร์โค้ด, item_id"
+                   aria-label="ค้นหารายการ">
+          </label>
+          <label class="field">
+            <input type="checkbox" id="onlyProblems">
+            <span class="field__label">เฉพาะที่มีปัญหา</span>
+          </label>
+          <button type="button" class="btn btn--ghost" id="clearFilters" hidden>ล้างตัวกรอง</button>
+          <span class="spacer"></span>
+          <span class="eyebrow" id="rowCount"></span>
+        </div>
+
+        <div class="chipset" id="statusChips" style="padding:.6rem 1.05rem;border-bottom:1px solid var(--rule)"></div>
+
+        <div class="tablewrap">
+          <table class="data">
+            <thead id="tableHead"></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ---------- คอลัมน์ขวา ---------- -->
+      <div style="display:flex;flex-direction:column;gap:var(--gap)">
+
+        <div class="card">
+          <div class="section__head"><h2>นำเข้าข้อมูลจริง</h2></div>
+          <p style="font-size:.8rem;color:var(--muted)">
+            ลากไฟล์มาวางหรือกดเลือกไฟล์ ระบบอ่านในเครื่องล้วน ๆ ไม่ส่งข้อมูลออกไปไหน
+          </p>
+
+          <div class="dropzone" id="zoneShopee" data-dragover="false">
+            <div class="dropzone__title">Shopee — payload จาก Open API</div>
+            <div class="dropzone__hint">ไฟล์ .xlsx (export "ปรับปรุงสต็อกแบบกลุ่ม" จาก Seller Centre) หรือ .json แบบ data/shopee_sample.json</div>
+            <div class="dropzone__state" data-empty="true">ข้อมูลจำลอง</div>
+            <input type="file" accept=".xlsx,.json,application/json" hidden>
+            <button type="button" class="btn" data-pick>เลือกไฟล์</button>
+          </div>
+
+          <div class="dropzone" id="zoneStock" data-dragover="false">
+            <div class="dropzone__title">stock หลัก — จำนวนคงเหลือ</div>
+            <div class="dropzone__hint">ไฟล์ .pdf (รายงานสินค้าคงเหลือตามคลังสินค้า R01.102) หรือ .csv/.json แบบ data/stock_sample.csv</div>
+            <div class="dropzone__state" data-empty="true">ข้อมูลจำลอง</div>
+            <input type="file" accept=".pdf,.csv,.json,text/csv,application/json" hidden>
+            <button type="button" class="btn" data-pick>เลือกไฟล์</button>
+          </div>
+
+          <div class="dropzone" id="zonePrice" data-dragover="false">
+            <div class="dropzone__title">ราคา หลัก — ชื่อสินค้า + ราคาขาย</div>
+            <div class="dropzone__hint">ไฟล์ .xlsx (Stock Online.xlsx) หรือ .csv/.json แบบ data/price_sample.csv</div>
+            <div class="dropzone__state" data-empty="true">ข้อมูลจำลอง</div>
+            <input type="file" accept=".xlsx,.csv,.json,text/csv,application/json" hidden>
+            <button type="button" class="btn" data-pick>เลือกไฟล์</button>
+          </div>
+
+          <button type="button" class="btn btn--ghost" id="resetMock">กลับไปใช้ข้อมูลจำลอง</button>
+        </div>
+
+        <div class="card">
+          <div class="section__head">
+            <h2>ประวัติการเช็ค</h2>
+            <span class="eyebrow">ในตัวจริงจะเก็บลงฐานข้อมูล</span>
+          </div>
+          <div id="historyList"></div>
+        </div>
+
+        <div class="card">
+          <div class="section__head"><h2>กฎที่ใช้เทียบ</h2></div>
+          <div class="calc">จับคู่ด้วย SKU (หรือบาร์โค้ดถ้า SKU ไม่ตรง) แล้วเทียบค่าดิบตรง ๆ:
+ชื่อสินค้า, SKU, จำนวนคงเหลือ, ราคาขาย
+<span class="res">ค่าไหนไม่ตรงกัน ติดป้ายปัญหาไว้ที่รายการนั้น (ติดได้หลายป้าย)</span></div>
+          <p style="font-size:.8rem;color:var(--muted)">
+            ของฝากคลัง Shopee ไม่ถูกนับเป็นจำนวนที่เทียบ — ปรับได้ที่ <code>js/config.js</code>
+          </p>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <span>CheckStock · ตัวจำลองสำหรับรันในเครื่อง ยังไม่ต่อ API จริง</span>
+    <span>ข้อมูลทั้งหมดอยู่ในหน่วยความจำของเบราว์เซอร์เท่านั้น</span>
+  </footer>
+</div>
+
+<!-- ================= แผงรายละเอียด ================= -->
+<div class="scrim" id="scrim" data-open="false"></div>
+<aside class="drawer" id="drawer" data-open="false" aria-hidden="true" aria-label="รายละเอียดรายการ">
+  <div class="drawer__head">
+    <div style="display:flex;flex-direction:column;gap:.35rem;margin-right:auto">
+      <h2 id="drawerTitle">รายละเอียด</h2>
+      <span id="drawerBadge"></span>
+    </div>
+    <button type="button" class="btn btn--icon btn--ghost" id="drawerClose" aria-label="ปิด">
+      <span class="btn__glyph" aria-hidden="true">✕</span>
+    </button>
+  </div>
+  <div class="drawer__body" id="drawerBody"></div>
+</aside>
+
+<div class="toast" id="toast" role="status" aria-live="polite" data-open="false"></div>
+
+<!-- ================= สคริปต์ =================
+     ใช้ <script> ธรรมดา (ไม่ใช่ ES module) เพื่อให้เปิดไฟล์ index.html
+     ตรง ๆ ได้เลยโดยไม่ต้องรันเซิร์ฟเวอร์ ลำดับการโหลดสำคัญ
+
+     สองบรรทัดแรก (SheetJS, pdf.js) โหลดจาก CDN — ใช้อ่านไฟล์ .xlsx/.pdf
+     จริงในเบราว์เซอร์ ต้องต่ออินเทอร์เน็ตตอนเปิดหน้าเว็บครั้งแรก
+============================================== -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>window.pdfjsLib && (pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js');</script>
+
+<script src="js/config.js"></script>
+<script src="js/util/format.js"></script>
+<script src="js/util/csv.js"></script>
+
+<script src="js/mock/shopee.mock.js"></script>
+<script src="js/mock/stock.mock.js"></script>
+<script src="js/mock/price.mock.js"></script>
+
+<script src="js/adapters/shopee.adapter.js"></script>
+<script src="js/adapters/shopee-xlsx.convert.js"></script>
+<script src="js/adapters/price-xlsx.convert.js"></script>
+<script src="js/adapters/stock-pdf.convert.js"></script>
+<script src="js/adapters/stock-price.adapter.js"></script>
+
+<script src="js/core/reconcile.js"></script>
+<script src="js/core/store.js"></script>
+
+<script src="js/ui/kpi.js"></script>
+<script src="js/ui/statusbar.js"></script>
+<script src="js/ui/filters.js"></script>
+<script src="js/ui/table.js"></script>
+<script src="js/ui/detail.js"></script>
+<script src="js/ui/importer.js"></script>
+
+<script src="js/app.js"></script>
+</body>
+</html>

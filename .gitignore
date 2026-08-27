@@ -1,0 +1,4 @@
+# ข้อมูลจริงของร้าน — ไม่ขึ้น public repo (มีแต่ไฟล์ตัวอย่าง *_sample.* เท่านั้นที่ commit)
+data/shopee_shop_export.json
+data/stock_main_warehouse.csv
+data/price_master.csv

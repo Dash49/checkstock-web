@@ -1,0 +1,109 @@
+/* ==========================================================================
+   tokens.css — ตัวแปรสี ฟอนต์ ระยะห่าง ใช้ร่วมกันทั้งระบบ
+   แก้สีทั้งเว็บได้จากไฟล์นี้ไฟล์เดียว
+   ========================================================================== */
+
+:root {
+  /* --- พื้นผิว / ตัวอักษร (โหมดสว่าง) --- */
+  --paper:       #FBFCFD;
+  --surface:     #EFF4F6;
+  --surface-2:   #E4EDF0;
+  --surface-3:   #D8E5E9;
+  --ink:         #10202A;
+  --ink-soft:    #3C525E;
+  --muted:       #6A808B;
+  --rule:        #D3DFE4;
+  --rule-soft:   #E4EBEE;
+
+  /* --- สีหลักของแบรนด์ --- */
+  --accent:      #0E6E6B;
+  --accent-ink:  #094F4D;
+  --accent-wash: #DCEDEC;
+
+  /* --- สีสถานะ (สงวนไว้สำหรับสถานะเท่านั้น ห้ามใช้เป็นสีทั่วไป) --- */
+  --ok:          #2C7355;
+  --ok-wash:     #DDEDE4;
+  --warn:        #99610C;
+  --warn-wash:   #F6E9D2;
+  --bad:         #A83A33;
+  --bad-wash:    #F6E0DE;
+  --neutral:     #5C7480;
+  --neutral-wash:#E3EAED;
+
+  --shadow-sm:   0 1px 2px rgba(16,32,42,.06);
+  --shadow-md:   0 1px 2px rgba(16,32,42,.05), 0 8px 24px -16px rgba(16,32,42,.3);
+  --shadow-lg:   0 24px 60px -24px rgba(16,32,42,.35);
+
+  /* --- ตัวอักษร --- */
+  --f-display: "Bai Jamjuree", "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, sans-serif;
+  --f-body:    "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, -apple-system, sans-serif;
+  --f-mono:    "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  /* --- ระยะและขนาด --- */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --gap:  .85rem;
+  --pad:  clamp(1rem, 3vw, 2rem);
+  --topbar-h: 4rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper:       #0C161B;
+    --surface:     #14232B;
+    --surface-2:   #1B2E37;
+    --surface-3:   #243A45;
+    --ink:         #E8F0F3;
+    --ink-soft:    #B4C6CE;
+    --muted:       #869BA5;
+    --rule:        #263B45;
+    --rule-soft:   #1D3038;
+
+    --accent:      #4CBDB4;
+    --accent-ink:  #7FD6CE;
+    --accent-wash: #12302F;
+
+    --ok:          #6FC79B;
+    --ok-wash:     #122C22;
+    --warn:        #DCA84E;
+    --warn-wash:   #2E2413;
+    --bad:         #E58079;
+    --bad-wash:    #331B1A;
+    --neutral:     #92A8B2;
+    --neutral-wash:#1C2C34;
+
+    --shadow-sm:   0 1px 2px rgba(0,0,0,.4);
+    --shadow-md:   0 1px 2px rgba(0,0,0,.4), 0 10px 28px -18px rgba(0,0,0,.9);
+    --shadow-lg:   0 24px 60px -24px rgba(0,0,0,.85);
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper:       #0C161B;
+  --surface:     #14232B;
+  --surface-2:   #1B2E37;
+  --surface-3:   #243A45;
+  --ink:         #E8F0F3;
+  --ink-soft:    #B4C6CE;
+  --muted:       #869BA5;
+  --rule:        #263B45;
+  --rule-soft:   #1D3038;
+
+  --accent:      #4CBDB4;
+  --accent-ink:  #7FD6CE;
+  --accent-wash: #12302F;
+
+  --ok:          #6FC79B;
+  --ok-wash:     #122C22;
+  --warn:        #DCA84E;
+  --warn-wash:   #2E2413;
+  --bad:         #E58079;
+  --bad-wash:    #331B1A;
+  --neutral:     #92A8B2;
+  --neutral-wash:#1C2C34;
+
+  --shadow-sm:   0 1px 2px rgba(0,0,0,.4);
+  --shadow-md:   0 1px 2px rgba(0,0,0,.4), 0 10px 28px -18px rgba(0,0,0,.9);
+  --shadow-lg:   0 24px 60px -24px rgba(0,0,0,.85);
+}
