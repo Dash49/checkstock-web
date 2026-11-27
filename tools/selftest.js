@@ -25,7 +25,11 @@ function check(name, cond, detail) {
 /* ---------- 1) ทุก <script src> ใน index.html ต้องมีไฟล์อยู่จริง ---------- */
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const localScripts = [...html.matchAll(/<script src="([^"]+)"/g)]
-  .map((m) => m[1]).filter((s) => !/^https?:/.test(s));
+  .map((m) => m[1]).filter((s) => !/^https?:/.test(s)).map((s) => s.split('?')[0]);
+// ทุกไฟล์ .js/.css ของเว็บต้องมี ?v=<CS.config.version> (กันเบราว์เซอร์ใช้ไฟล์เก่าที่แคชไว้ 10 นาที)
+const cfgVersion = (fs.readFileSync(path.join(ROOT, 'js/config.js'), 'utf8').match(/version: '([^']+)'/) || [])[1];
+const assetRefs = [...html.matchAll(/(?:<script src|<link rel="stylesheet" href)="((?!https?:)[^"]+)"/g)].map((m) => m[1]);
+assetRefs.forEach((ref) => check('index.html ใส่ ?v=' + cfgVersion + ' ให้ ' + ref.split('?')[0], ref.endsWith('?v=' + cfgVersion), ref));
 localScripts.forEach((s) => check('index.html อ้างไฟล์ที่มีอยู่: ' + s, fs.existsSync(path.join(ROOT, s))));
 const ids = [...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
 const dupIds = ids.filter((v, i) => ids.indexOf(v) !== i);

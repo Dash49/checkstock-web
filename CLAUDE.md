@@ -35,7 +35,9 @@ https://dash49.github.io/checkstock-web/
 - No new third-party scripts, CDNs, trackers or network calls. The only external scripts allowed are the
   SheetJS and pdf.js CDN lines already in `index.html`.
 - The repo is public. Never commit real shop data (see `.gitignore`), tokens or secrets.
-- Bump `CS.config.version` (format `YYYY-MM-DD.N`) in every change that ships.
+- Bump `CS.config.version` (format `YYYY-MM-DD.N`) in every change that ships, and set the same value in
+  every `?v=` on the local `.js`/`.css` links in `index.html` (GitHub Pages lets browsers cache files for
+  10 minutes; the query string forces fresh files). The self-test fails if they differ.
 - Update `README.md` / `docs/data-contract.md` when behaviour they describe changes.
 - Before every push: `node tools/selftest.js` prints `ALL PASS`. Add a test for any rule you add or change.
 - Commit messages: Thai or English, say what changed and why. Use `Fixes #N` to close a reported issue.
