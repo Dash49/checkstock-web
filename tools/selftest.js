@@ -40,7 +40,7 @@ const ctx = { console, Intl, Date, Math, Number, String, Set, Map, Array, Object
 ctx.window = ctx;
 vm.createContext(ctx);
 localScripts
-  .filter((s) => !/js\/ui\/(kpi|statusbar|filters|table|detail|importer)\.js|js\/app\.js/.test(s))
+  .filter((s) => !/js\/ui\/(statusbar|filters|table|detail|importer)\.js|js\/app\.js/.test(s))
   .forEach((s) => vm.runInContext(fs.readFileSync(path.join(ROOT, s), 'utf8'), ctx, { filename: s }));
 const CS = ctx.CS;
 
@@ -157,6 +157,17 @@ if (CS.ui && CS.ui.feedback) {
   check('ข้อความสั้น: ไม่ถูกตัด', small.trimmed === false && small.url.length <= MAX, small.url.length);
   check('ข้อความสั้น: ไม่มีข้อความเรื่องคลิปบอร์ด', !new URL(small.url).searchParams.get('body').includes('คลิปบอร์ด'));
   check('ข้อความไทยประมาณ 150 ตัวยังใส่ลิงก์ได้ครบ', fb.buildIssue({ type: 'bug', title: 'ราคาไม่ตรง', detail: 'ก'.repeat(150), steps: '', attach: false }).trimmed === false);
+}
+
+/* ---------- 8) การ์ดสรุปด้านบน ---------- */
+// #2: การ์ด "ตรงกันสมบูรณ์" นับของที่ถูกต้อง ต้องเป็นสีเขียวเสมอ (เดิมเป็นสีแดงเมื่อสัดส่วนต่ำกว่า 70%)
+if (CS.ui && CS.ui.kpi && CS.store.loadMock) {
+  const kpiRoot = { innerHTML: '' };
+  CS.ui.kpi.mount(kpiRoot);
+  CS.store.loadMock();
+  const tile = (kpiRoot.innerHTML.split('<div class="kpi"').find((t) => t.includes('ตรงกันสมบูรณ์')) || '');
+  const pct = Math.round(CS.store.state.result.summary.matchRate * 100);
+  check('การ์ด ตรงกันสมบูรณ์ เป็นสีเขียว (ข้อมูลจำลองตรง ' + pct + '%)', /data-tone="ok"/.test(tile), tile.slice(0, 40));
 }
 
 console.log((failed ? 'FAILED ' + failed : 'ALL PASS') + ' · ' + passed + ' passed');
