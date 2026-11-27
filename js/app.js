@@ -113,7 +113,8 @@ CS.ui = CS.ui || {};
 
     CS.ui.feedback.mount({
       open: $('#feedbackOpen'), dialog: $('#feedbackDialog'), form: $('#feedbackForm'),
-      cancel: $('#feedbackCancel'), error: $('#feedbackError'), issuesLink: $('#feedbackIssues'),
+      cancel: $('#feedbackCancel'), error: $('#feedbackError'), notice: $('#feedbackNotice'),
+      issuesLink: $('#feedbackIssues'),
     });
 
     CS.store.subscribe(renderMeta);

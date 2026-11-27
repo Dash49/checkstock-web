@@ -5,6 +5,9 @@
  * รายละเอียดไว้ให้แล้ว ผู้แจ้งแค่กด "Create" (ต้องล็อกอิน GitHub)
  * เรื่องที่แจ้งเก็บเป็น GitHub Issue ในรีโป CS.config.feedback.repo
  *
+ * ลิงก์ยาวไม่เกิน MAX_URL (ดูเหตุผลด้านล่าง) ถ้าข้อความยาวเกิน จะใส่ไว้บางส่วน
+ * และคัดลอกข้อความเต็มไว้ในคลิปบอร์ดให้วางต่อบน GitHub
+ *
  * ไม่ส่ง labels ไปใน URL เพราะคนที่ไม่มีสิทธิ์ติด label จะเจอหน้า 404
  * ประเภทเรื่อง (บั๊ก / ขอแก้ไข) จึงอยู่ในหัวข้อแทน เช่น "[บั๊ก] ..."
  *
@@ -19,11 +22,17 @@ CS.ui.feedback = (function () {
   'use strict';
 
   const MARKER = '<!-- checkstock-report v1 -->';
-  const MAX_URL = 7000; // เผื่อจากเพดานความยาว URL ของ GitHub/เบราว์เซอร์
+
+  /* เพดานความยาวลิงก์ที่ปลอดภัย: ถ้ายังไม่ได้ล็อกอิน GitHub จะพาไปหน้า login แล้วยัด
+     ลิงก์ทั้งก้อนไว้ใน return_to (ยาวขึ้นราว 3 เท่า) ทดสอบในเบราว์เซอร์จริงแบบไม่ล็อกอิน:
+     3,380 ตัวอักษรผ่าน / 4,370 ตัวอักษรเจอหน้า "Whoops" (HTTP 500) จึงตั้งไว้ต่ำกว่ามาก
+     อักษรไทย 1 ตัว = 9 ตัวอักษรในลิงก์ หัวข้อย่อยและข้อมูลแนบจึงเขียนเป็นภาษาอังกฤษ */
+  const MAX_URL = 2500;
+  const CUT = ' …(ยาวเกิน วางข้อความเต็มจากคลิปบอร์ด)';
 
   const TYPES = {
-    bug:     { label: 'บั๊ก',          prefix: '[บั๊ก]' },
-    request: { label: 'ขอแก้ไข / เพิ่ม', prefix: '[ขอแก้ไข]' },
+    bug:     { label: 'บั๊ก',          prefix: '[บั๊ก]',     en: 'bug' },
+    request: { label: 'ขอแก้ไข / เพิ่ม', prefix: '[ขอแก้ไข]', en: 'request' },
   };
 
   let els;
@@ -47,6 +56,7 @@ CS.ui.feedback = (function () {
 
   function open() {
     els.error.hidden = true;
+    els.notice.hidden = true;
     if (typeof els.dialog.showModal === 'function') els.dialog.showModal();
     else els.dialog.setAttribute('open', '');
     els.form.elements.title.focus();
@@ -70,88 +80,125 @@ CS.ui.feedback = (function () {
       return;
     }
 
-    const url = buildIssueUrl({ type, title, detail, steps, attach });
+    const issue = buildIssue({ type, title, detail, steps, attach });
+
+    // ข้อความยาวเกินลิงก์: คัดลอกฉบับเต็มไว้ในคลิปบอร์ด (ต้องทำในจังหวะที่ผู้ใช้กดปุ่ม)
+    if (issue.trimmed) copyText(issue.fullText);
+
     // ไม่ใส่ 'noopener' ใน window.open เพราะจะทำให้คืนค่า null เสมอ (แยกไม่ออกว่าป๊อปอัปถูกบล็อก)
     // ตัด opener ทิ้งเองแทน เพื่อไม่ให้หน้า GitHub ควบคุมหน้านี้ได้
-    const win = window.open(url, '_blank');
+    const win = window.open(issue.url, '_blank');
     if (!win) {
-      // ป๊อปอัปถูกบล็อก — เปิดในแท็บเดิมแทน
-      window.location.href = url;
+      // ป๊อปอัปถูกบล็อก: เปิดในแท็บเดิมแทน
+      window.location.href = issue.url;
       return;
     }
     try { win.opener = null; } catch (e) { /* ไม่เป็นไร */ }
+
+    if (issue.trimmed) {
+      // เก็บข้อความไว้ในฟอร์ม ไม่ปิดหน้าต่าง เผื่อต้องคัดลอกใหม่
+      showNotice('ข้อความยาวเกินลิงก์ ระบบใส่ไว้ให้บางส่วน และคัดลอกข้อความเต็มไว้ในคลิปบอร์ดแล้ว ' +
+        'ที่หน้า GitHub คลิกในช่องรายละเอียด กด Ctrl+A แล้ว Ctrl+V จากนั้นกด Create');
+      return;
+    }
     els.form.reset();
     close();
     CS.ui.toast('เปิดหน้า GitHub แล้ว กด "Create" เพื่อส่งเรื่อง');
   }
 
-  /** ประกอบ URL หน้า New issue พร้อมหัวข้อ/รายละเอียด (ตัดให้สั้นลงถ้ายาวเกิน) */
+  /** ลิงก์หน้า New issue (ใช้ในชุดทดสอบด้วย) */
   function buildIssueUrl(input) {
-    const repo = CS.config.feedback.repo;
-    const fullTitle = TYPES[input.type].prefix + ' ' + input.title;
-    let detail = input.detail;
-    let steps = input.steps;
-
-    const make = () => {
-      const body = buildBody(Object.assign({}, input, { detail, steps }));
-      return 'https://github.com/' + repo + '/issues/new' +
-        '?title=' + encodeURIComponent(fullTitle) +
-        '&body=' + encodeURIComponent(body);
-    };
-
-    let url = make();
-    // ยาวเกิน: ตัดข้อความยาวลงทีละส่วนจนพอดี
-    while (url.length > MAX_URL && (detail.length > 200 || steps.length > 0)) {
-      if (steps.length) steps = steps.length > 200 ? steps.slice(0, Math.floor(steps.length / 2)) + ' …(ตัด)' : '';
-      else detail = detail.slice(0, Math.floor(detail.length * 0.7)) + ' …(ตัด)';
-      url = make();
-    }
-    return url;
+    return buildIssue(input).url;
   }
 
+  /**
+   * ประกอบลิงก์ให้ยาวไม่เกิน MAX_URL ตัดตามลำดับ: ข้อมูลแนบ → ขั้นตอน → รายละเอียด → หัวข้อ
+   * @returns {{url:string, trimmed:boolean, fullText:string}}
+   */
+  function buildIssue(input) {
+    const repo = CS.config.feedback.repo;
+    const fullTitle = TYPES[input.type].prefix + ' ' + input.title;
+    const fullBody = buildBody(input);
+    const make = (t, b) => 'https://github.com/' + repo + '/issues/new' +
+      '?title=' + encodeURIComponent(t) + '&body=' + encodeURIComponent(b);
+
+    let url = make(fullTitle, fullBody);
+    if (url.length <= MAX_URL) {
+      return { url, trimmed: false, fullText: fullTitle + '\n\n' + fullBody };
+    }
+
+    const cur = { title: fullTitle, attach: input.attach, detail: input.detail, steps: input.steps };
+    const build = () => make(cur.title, buildBody({
+      type: input.type, detail: cur.detail, steps: cur.steps, attach: cur.attach, cut: true,
+    }));
+    const shrink = (s) => s.slice(0, Math.floor(s.length * 0.8));
+
+    cur.attach = false;
+    url = build();
+    while (url.length > MAX_URL && cur.steps) { cur.steps = cur.steps.length > 20 ? shrink(cur.steps) : ''; url = build(); }
+    while (url.length > MAX_URL && cur.detail.length > 20) { cur.detail = shrink(cur.detail); url = build(); }
+    while (url.length > MAX_URL && cur.title.length > 30) { cur.title = shrink(cur.title); url = build(); }
+
+    return { url, trimmed: true, fullText: fullTitle + '\n\n' + fullBody };
+  }
+
+  /** เนื้อหา issue: ข้อความของผู้แจ้งเป็นภาษาไทยตามที่พิมพ์ ส่วนหัวข้อย่อย/ข้อมูลแนบเป็นภาษาอังกฤษ (สั้นในลิงก์) */
   function buildBody(input) {
-    const lines = [
-      MARKER,
-      '',
-      '**ประเภท:** ' + TYPES[input.type].label,
-      '',
-      '### รายละเอียด',
-      input.detail,
-    ];
-    if (input.steps) {
-      lines.push('', '### ขั้นตอนที่ทำ / ตัวอย่าง (SKU, ปุ่มที่กด)', input.steps);
-    }
-    if (input.attach) {
-      lines.push('', '### ข้อมูลหน้าจอ (แนบอัตโนมัติ)', '```', contextText(), '```');
-    }
+    const lines = [MARKER, 'type: ' + TYPES[input.type].en, '', '### Detail', input.detail];
+    if (input.steps) lines.push('', '### Steps', input.steps);
+    if (input.cut) lines.push('', CUT);
+    if (input.attach) lines.push('', '### Context', '```', contextText(), '```');
     return lines.join('\n');
   }
 
-  /** สรุปสถานะหน้าเว็บตอนกดแจ้ง — ไม่มีข้อมูลสินค้า */
+  /** สรุปสถานะหน้าเว็บตอนกดแจ้ง (ภาษาอังกฤษ ไม่มีข้อมูลสินค้า) */
   function contextText() {
     const st = CS.store.state;
     const s = st.result.summary;
     const fl = st.filters;
     const out = [
-      'เวอร์ชันเว็บ: ' + (CS.config.version || '-'),
-      'หน้า: ' + location.origin + location.pathname,
-      'เวลา: ' + new Date().toISOString(),
-      'เบราว์เซอร์: ' + navigator.userAgent,
-      'ข้อมูล: Shopee=' + st.origin.shopee + ', stock=' + st.origin.stock + ', ราคา=' + st.origin.price +
-        ' (mock = ข้อมูลจำลอง, import = ไฟล์ที่นำเข้า)',
-      'หมวดที่เปิด: ' + fl.group +
-        ' | เฉพาะที่มีปัญหา: ' + fl.onlyProblems +
-        ' | ต้องเติมสต๊อก: ' + !!fl.onlyRestock +
-        ' | ป้ายที่กรอง: ' + (Array.from(fl.tags).join(',') || '-') +
-        ' | มีคำค้น: ' + (fl.q ? 'ใช่' : 'ไม่'),
+      'version: ' + (CS.config.version || '-'),
+      'page: ' + location.origin + location.pathname,
+      'time: ' + new Date().toISOString(),
+      'browser: ' + navigator.userAgent,
+      'data: shopee=' + st.origin.shopee + ' stock=' + st.origin.stock + ' price=' + st.origin.price,
+      'view: group=' + fl.group + ' onlyProblems=' + fl.onlyProblems + ' restock=' + !!fl.onlyRestock +
+        ' tags=' + (Array.from(fl.tags).join(',') || '-') + ' search=' + (fl.q ? 'yes' : 'no'),
     ];
     if (s) {
-      out.push('สรุป: ตรวจร้าน=' + s.total + ', ตรงกัน=' + s.matched +
-        ', แยกหมวด noSku=' + s.groups.noSku + ', notListed=' + s.groups.notListed);
-      out.push('ป้าย: ' + CS.TAG_ORDER.map((k) => k + '=' + (s.counts[k] || 0)).join(', '));
+      out.push('summary: audit=' + s.total + ' matched=' + s.matched +
+        ' noSku=' + s.groups.noSku + ' notListed=' + s.groups.notListed);
+      out.push('tags: ' + CS.TAG_ORDER.map((k) => k + '=' + (s.counts[k] || 0)).join(' '));
     }
-    if (st.error) out.push('ข้อผิดพลาด: ' + st.error);
+    if (st.error) out.push('error: ' + st.error);
     return out.join('\n');
+  }
+
+  function copyText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+        return;
+      }
+    } catch (e) { /* ใช้วิธีสำรอง */ }
+    fallbackCopy(text);
+  }
+
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) { /* ไม่เป็นไร */ }
+    ta.remove();
+  }
+
+  function showNotice(msg) {
+    els.notice.textContent = msg;
+    els.notice.hidden = false;
   }
 
   function showError(msg) {
@@ -159,5 +206,5 @@ CS.ui.feedback = (function () {
     els.error.hidden = false;
   }
 
-  return { mount, buildIssueUrl, buildBody, MARKER };
+  return { mount, buildIssue, buildIssueUrl, buildBody, MARKER, MAX_URL };
 })();

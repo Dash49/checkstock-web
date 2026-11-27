@@ -128,14 +128,31 @@ check('SKU ซ้ำ: ใช้แถวที่อัปเดตล่าส�
 check('SKU ไม่ซ้ำหลังแปลง', new Set(prices.map((r) => r.sku)).size === prices.length);
 
 /* ---------- 7) ลิงก์แจ้งปัญหา ---------- */
+// ยังไม่ล็อกอิน GitHub + ลิงก์ยาว = หน้า "Whoops" (HTTP 500) วัดจริงแล้ว 3,380 ผ่าน / 4,370 พัง
 if (CS.ui && CS.ui.feedback) {
-  const u = CS.ui.feedback.buildIssueUrl({ type: 'bug', title: 'ทดสอบ & #1', detail: 'ก'.repeat(12000), steps: 'ข'.repeat(4000), attach: false });
-  const q = new URL(u).searchParams;
-  check('ลิงก์แจ้งปัญหาไปที่รีโปที่ตั้งไว้', u.startsWith('https://github.com/' + CS.config.feedback.repo + '/issues/new?'));
-  check('ลิงก์แจ้งปัญหาไม่ส่ง labels (กัน 404)', !q.has('labels'));
-  check('ลิงก์แจ้งปัญหายาวไม่เกิน 7000', u.length <= 7000, u.length);
+  const fb = CS.ui.feedback;
+  const MAX = fb.MAX_URL;
+  check('เพดานลิงก์ต่ำกว่าจุดที่วัดได้ว่าผ่าน (3,380)', MAX <= 3000, MAX);
+
+  const longIn = { type: 'bug', title: 'ทดสอบ & #1', detail: 'ก'.repeat(12000), steps: 'ข'.repeat(4000), attach: false };
+  const big = fb.buildIssue(longIn);
+  const q = new URL(big.url).searchParams;
+  check('ลิงก์ไปที่รีโปที่ตั้งไว้', big.url.startsWith('https://github.com/' + CS.config.feedback.repo + '/issues/new?'));
+  check('ลิงก์ไม่ส่ง labels (กัน 404)', !q.has('labels'));
+  check('ข้อความยาว: ลิงก์ไม่เกินเพดาน', big.url.length <= MAX, big.url.length);
+  check('ข้อความยาว: แจ้งว่าถูกตัด', big.trimmed === true);
+  check('ข้อความยาว: ข้อความเต็มครบสำหรับคลิปบอร์ด', big.fullText.includes(longIn.detail) && big.fullText.includes(longIn.steps));
+  check('ข้อความยาว: เนื้อหาในลิงก์บอกให้วางจากคลิปบอร์ด', q.get('body').includes('คลิปบอร์ด'));
   check('หัวข้อมีประเภทนำหน้า', q.get('title') === '[บั๊ก] ทดสอบ & #1', q.get('title'));
-  check('เนื้อหามี marker', q.get('body').startsWith(CS.ui.feedback.MARKER));
+  check('เนื้อหามี marker', q.get('body').startsWith(fb.MARKER));
+
+  const longTitle = fb.buildIssue({ type: 'request', title: 'ก'.repeat(120), detail: 'ข'.repeat(3000), steps: '', attach: false });
+  check('หัวข้อยาว 120 ตัว + รายละเอียดยาว: ลิงก์ไม่เกินเพดาน', longTitle.url.length <= MAX, longTitle.url.length);
+
+  const small = fb.buildIssue({ type: 'request', title: 'เพิ่มปุ่ม', detail: 'อยากให้เรียงตามคอลัมน์ ควรจะเป็น มากไปน้อย', steps: 'กดหัวคอลัมน์', attach: false });
+  check('ข้อความสั้น: ไม่ถูกตัด', small.trimmed === false && small.url.length <= MAX, small.url.length);
+  check('ข้อความสั้น: ไม่มีข้อความเรื่องคลิปบอร์ด', !new URL(small.url).searchParams.get('body').includes('คลิปบอร์ด'));
+  check('ข้อความไทยประมาณ 150 ตัวยังใส่ลิงก์ได้ครบ', fb.buildIssue({ type: 'bug', title: 'ราคาไม่ตรง', detail: 'ก'.repeat(150), steps: '', attach: false }).trimmed === false);
 }
 
 console.log((failed ? 'FAILED ' + failed : 'ALL PASS') + ' · ' + passed + ' passed');
