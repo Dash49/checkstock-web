@@ -36,6 +36,9 @@
         <button type="button" class="btn" id="exportCsv">
           <span class="btn__glyph" aria-hidden="true">↓</span> ส่งออก CSV
         </button>
+        <button type="button" class="btn" id="feedbackOpen">
+          <span class="btn__glyph" aria-hidden="true">!</span> แจ้งปัญหา / ขอแก้ไข
+        </button>
         <button type="button" class="btn btn--icon btn--ghost" id="themeToggle"
                 title="สลับโหมดสว่าง / มืด" aria-label="สลับโหมดสว่าง / มืด">
           <span class="btn__glyph" aria-hidden="true">◐</span>
@@ -59,7 +62,7 @@
       <div class="card">
         <div class="section__head">
           <h2>สัดส่วนสถานะ</h2>
-          <span class="eyebrow">คลิกที่แถบหรือชื่อสถานะเพื่อกรองตาราง</span>
+          <span class="eyebrow">เฉพาะหมวด "ตรวจร้าน" · คลิกที่แถบหรือชื่อสถานะเพื่อกรองตาราง</span>
         </div>
         <div class="statusbar" id="statusBar" role="img" aria-label="สัดส่วนรายการแยกตามสถานะ"></div>
         <div class="legend" id="statusLegend"></div>
@@ -80,10 +83,17 @@
             <input type="checkbox" id="onlyProblems">
             <span class="field__label">เฉพาะที่มีปัญหา</span>
           </label>
+          <label class="field" title="เฉพาะรายการที่สต๊อก Shopee เหลือ 0 แต่ร้านมีของให้เติม (ควรจะเป็น มากกว่า 0)">
+            <input type="checkbox" id="onlyRestock">
+            <span class="field__label">ต้องเติมสต๊อก (<span id="restockCount">0</span>)</span>
+          </label>
           <button type="button" class="btn btn--ghost" id="clearFilters" hidden>ล้างตัวกรอง</button>
           <span class="spacer"></span>
           <span class="eyebrow" id="rowCount"></span>
         </div>
+
+        <div class="chipset" id="groupTabs" role="group" aria-label="หมวดรายการ"
+             style="padding:.6rem 1.05rem;border-bottom:1px solid var(--rule)"></div>
 
         <div class="chipset" id="statusChips" style="padding:.6rem 1.05rem;border-bottom:1px solid var(--rule)"></div>
 
@@ -122,7 +132,7 @@
 
           <div class="dropzone" id="zonePrice" data-dragover="false">
             <div class="dropzone__title">ราคา หลัก — ชื่อสินค้า + ราคาขาย</div>
-            <div class="dropzone__hint">ไฟล์ .xlsx (Stock Online.xlsx) หรือ .csv/.json แบบ data/price_sample.csv</div>
+            <div class="dropzone__hint">ไฟล์ .xlsx (Stock Online.xlsx — ใช้ราคา "ระดับ 3" สินเชื่อ Credit 30 วัน) หรือ .csv/.json แบบ data/price_sample.csv</div>
             <div class="dropzone__state" data-empty="true">ข้อมูลจำลอง</div>
             <input type="file" accept=".xlsx,.csv,.json,text/csv,application/json" hidden>
             <button type="button" class="btn" data-pick>เลือกไฟล์</button>
@@ -141,9 +151,12 @@
 
         <div class="card">
           <div class="section__head"><h2>กฎที่ใช้เทียบ</h2></div>
-          <div class="calc">จับคู่ด้วย SKU (หรือบาร์โค้ดถ้า SKU ไม่ตรง) แล้วเทียบค่าดิบตรง ๆ:
-ชื่อสินค้า, SKU, จำนวนคงเหลือ, ราคาขาย
-<span class="res">ค่าไหนไม่ตรงกัน ติดป้ายปัญหาไว้ที่รายการนั้น (ติดได้หลายป้าย)</span></div>
+          <div class="calc">จับคู่ด้วย SKU (หรือบาร์โค้ดถ้า SKU ไม่ตรง) แล้วเทียบ:
+จำนวน: ควรจะเป็น = สต๊อกหลัก ÷ 3 (ปัดเศษลง) ต้องเท่ากับสต๊อก Shopee
+ราคา: ราคาหลักระดับ 3 vs ราคา Shopee ต่างกันน้อยกว่า 1 บาท = ตรงกัน
+ชื่อสินค้า: แสดงให้เทียบด้วยตาเท่านั้น ไม่นำมาคำนวณ
+SKU ซ้ำใน Stock Online.xlsx: ใช้แถวที่อัปเดตล่าสุด
+<span class="res">Shopee ไม่มี SKU และสินค้าที่ยังไม่ลงขาย แยกหมวด ไม่นับในสัดส่วน</span></div>
           <p style="font-size:.8rem;color:var(--muted)">
             ของฝากคลัง Shopee ไม่ถูกนับเป็นจำนวนที่เทียบ — ปรับได้ที่ <code>js/config.js</code>
           </p>
@@ -176,6 +189,55 @@
 </aside>
 
 <div class="toast" id="toast" role="status" aria-live="polite" data-open="false"></div>
+
+<!-- ================= ฟอร์มแจ้งปัญหา / ขอแก้ไข ================= -->
+<dialog class="modal" id="feedbackDialog" aria-labelledby="feedbackTitle">
+  <form id="feedbackForm" class="modal__body" novalidate>
+    <h2 id="feedbackTitle">แจ้งปัญหา / ขอแก้ไข</h2>
+    <p class="modal__hint">
+      กดส่งแล้วจะเปิดหน้า GitHub ให้ตรวจข้อความอีกครั้ง แล้วกด <b>Create</b> เพื่อส่ง
+      (ต้องล็อกอิน GitHub) · เรื่องที่แจ้งเปิดให้ทุกคนเห็น อย่าใส่ข้อมูลลับ
+    </p>
+
+    <fieldset class="modal__types">
+      <legend class="field__label">ประเภท</legend>
+      <label class="chip-toggle"><input type="radio" name="type" value="bug" checked> บั๊ก / ทำงานผิด</label>
+      <label class="chip-toggle"><input type="radio" name="type" value="request"> ขอแก้ไข / เพิ่มฟีเจอร์</label>
+    </fieldset>
+
+    <label class="modal__field">
+      <span class="field__label">หัวข้อ</span>
+      <input type="text" name="title" maxlength="120" required
+             placeholder="เช่น ราคาหมวด EL ไม่ตรง, อยากให้เรียงตามสต๊อก">
+    </label>
+
+    <label class="modal__field">
+      <span class="field__label">รายละเอียด</span>
+      <textarea name="detail" rows="5" required
+                placeholder="เกิดอะไรขึ้น / อยากให้เป็นแบบไหน"></textarea>
+    </label>
+
+    <label class="modal__field">
+      <span class="field__label">ขั้นตอนที่ทำ หรือตัวอย่าง (ไม่บังคับ)</span>
+      <textarea name="steps" rows="3"
+                placeholder="เช่น นำเข้าไฟล์ 3 ไฟล์ แล้วค้น SKU 1700900098 เห็นราคา..."></textarea>
+    </label>
+
+    <label class="field">
+      <input type="checkbox" name="attach" checked>
+      <span class="field__label">แนบข้อมูลหน้าจอ (ตัวเลขสรุป ตัวกรอง เวอร์ชันเว็บ ไม่มีข้อมูลสินค้า)</span>
+    </label>
+
+    <p class="modal__error" id="feedbackError" role="alert" hidden></p>
+
+    <div class="modal__actions">
+      <a id="feedbackIssues" class="btn btn--ghost" target="_blank" rel="noopener">ดูเรื่องที่แจ้งแล้ว</a>
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="feedbackCancel">ยกเลิก</button>
+      <button type="submit" class="btn btn--primary">ส่งไปที่ GitHub</button>
+    </div>
+  </form>
+</dialog>
 
 <!-- ================= สคริปต์ =================
      ใช้ <script> ธรรมดา (ไม่ใช่ ES module) เพื่อให้เปิดไฟล์ index.html
@@ -211,6 +273,7 @@
 <script src="js/ui/table.js"></script>
 <script src="js/ui/detail.js"></script>
 <script src="js/ui/importer.js"></script>
+<script src="js/ui/feedback.js"></script>
 
 <script src="js/app.js"></script>
 </body>

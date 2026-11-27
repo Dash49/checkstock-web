@@ -24,7 +24,7 @@ CS.ui.kpi = (function () {
       {
         label: 'ทั้งหมด',
         value: f.int(s.total),
-        foot: 'รายการที่เทียบ',
+        foot: 'รายการตรวจร้าน (ไม่รวมหมวดที่แยกไว้)',
         tone: 'accent',
       },
       {

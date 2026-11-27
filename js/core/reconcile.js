@@ -2,8 +2,13 @@
  * core/reconcile.js — เครื่องมือเทียบสต็อก (หัวใจของระบบ)
  *
  * รับข้อมูลรูปแบบกลางสองฝั่ง (Shopee / stock หลัก) แล้วจับคู่กันด้วย SKU
- * (หรือบาร์โค้ดถ้า SKU ไม่ตรง) จากนั้นเทียบค่าดิบ 4 อย่างตรง ๆ ระหว่างสองฝั่ง:
- * ชื่อ, SKU, จำนวน, ราคา — ค่าไหนไม่ตรงก็ติดป้ายปัญหาไว้ (ติดได้หลายป้ายพร้อมกัน)
+ * (หรือบาร์โค้ดถ้า SKU ไม่ตรง) จากนั้นเทียบ SKU, จำนวน, ราคา ระหว่างสองฝั่ง
+ * ค่าไหนไม่ตรงก็ติดป้ายปัญหาไว้ (ติดได้หลายป้ายพร้อมกัน)
+ *   - จำนวน: floor(จำนวนหลัก ÷ 3) ต้องเท่ากับสต๊อก Shopee
+ *   - ราคา : ต่างกันน้อยกว่า 1 บาท = ตรงกัน / ตั้งแต่ 1 บาทขึ้นไป = ไม่ตรง
+ *   - ชื่อ : แสดงให้เทียบด้วยตาเท่านั้น ไม่นำมาคำนวณ
+ * แต่ละแถวมี group: audit (ตรวจร้าน) / noSku (Shopee ไม่มี SKU) /
+ * notListed (มีในสต๊อกหลักแต่ไม่มีใน Shopee) — สรุปตัวเลขคิดเฉพาะ audit
  * ไม่ยุ่งกับ DOM เลย — ทดสอบแยกได้ และย้ายไปรันฝั่งเซิร์ฟเวอร์ได้ทันที
  * ========================================================================== */
 window.CS = window.CS || {};
@@ -65,10 +70,11 @@ CS.reconcile = (function () {
   function buildRow(sh, posRow, matchedBy) {
     const shSku = sh.sku || '';
     const posSku = posRow ? (posRow.sku || '') : '';
-    const shName = sh.displayName || '';
+    const shName = sh.itemName || sh.displayName || '';
     const posName = posRow ? (posRow.name || '') : '';
     const shQty = sh.availableForCompare;
     const posQty = posRow ? posRow.onHand : null;
+    const posQtyCompare = dividedQty(posQty);
     const shPrice = sh.price || 0;
     const posPrice = posRow ? (posRow.price || 0) : 0;
 
@@ -81,18 +87,20 @@ CS.reconcile = (function () {
     } else {
       if (!posSku) errors.add('NO_SKU');
       if (shSku && posSku && shSku.trim() !== posSku.trim()) errors.add('SKU_MISMATCH');
-      if (shName.trim() !== posName.trim()) errors.add('NAME_MISMATCH');
-      if (shQty !== null && posQty !== null && shQty !== posQty) errors.add('QTY_MISMATCH');
-      if (shPrice && posPrice && shPrice !== posPrice) errors.add('PRICE_MISMATCH');
+      if (shQty !== null && posQtyCompare !== null && shQty !== posQtyCompare) errors.add('QTY_MISMATCH');
+      if (shPrice && posPrice && !priceMatches(shPrice, posPrice)) errors.add('PRICE_MISMATCH');
     }
 
     return {
       key: sh.key,
+      /* Shopee ไม่มี SKU = สินค้ายกเลิกขาย / ยังไม่วางขาย → แยกหมวด ไม่คิดสัดส่วน */
+      group: shSku ? 'audit' : 'noSku',
       matchedBy,
       unit: (posRow && posRow.unit) || 'ชิ้น',
       name: { shopee: shName || null, pos: posRow ? (posName || null) : null },
+      variation: sh.modelName || null,
       sku: { shopee: shSku || null, pos: posRow ? (posSku || null) : null },
-      qty: { shopee: shQty, pos: posQty },
+      qty: { shopee: shQty, pos: posQty, posCompare: posQtyCompare },
       price: { shopee: shPrice || null, pos: posRow ? (posPrice || null) : null },
       shopee: sh,
       pos: posRow,
@@ -107,11 +115,14 @@ CS.reconcile = (function () {
 
     return {
       key: 'pos:' + p.posProductId,
+      /* มีในสต๊อกหลักแต่ไม่มีใน Shopee = สินค้ายังไม่ลงขาย → แยกหมวด ไม่คิดสัดส่วน */
+      group: 'notListed',
       matchedBy: 'none',
       unit: p.unit || 'ชิ้น',
       name: { shopee: null, pos: p.name || null },
+      variation: null,
       sku: { shopee: null, pos: p.sku || null },
-      qty: { shopee: null, pos: p.onHand },
+      qty: { shopee: null, pos: p.onHand, posCompare: dividedQty(p.onHand) },
       price: { shopee: null, pos: p.price || null },
       shopee: null,
       pos: p,
@@ -123,13 +134,32 @@ CS.reconcile = (function () {
     return CS.TAG_ORDER.filter((k) => set.has(k));
   }
 
+  /** จำนวนหลักที่ใช้เทียบ = floor(จำนวนหลัก ÷ qtyDivisor) */
+  function dividedQty(qty) {
+    if (qty === null || qty === undefined) return null;
+    const d = CS.config.qtyDivisor || 1;
+    return Math.floor(qty / d);
+  }
+
+  /** ราคาต่างกันน้อยกว่า priceTolerance บาท = ตรงกัน (เทียบเป็นสตางค์ กันทศนิยมเพี้ยน) */
+  function priceMatches(a, b) {
+    const diffSatang = Math.round(Math.abs(a - b) * 100);
+    const tolSatang = Math.round((CS.config.priceTolerance || 0) * 100);
+    return diffSatang < tolSatang;
+  }
+
   /* ------------------------------------------------------------------ */
   /* สรุปภาพรวม                                                          */
   /* ------------------------------------------------------------------ */
-  function summarize(rows) {
+  function summarize(allRows) {
     const counts = {};
     CS.TAG_ORDER.forEach((k) => { counts[k] = 0; });
+    const groups = {};
+    CS.GROUP_ORDER.forEach((g) => { groups[g] = 0; });
+    allRows.forEach((r) => { groups[r.group] = (groups[r.group] || 0) + 1; });
 
+    /* ตัวเลขสรุปและสัดส่วน คิดเฉพาะหมวด "ตรวจร้าน" */
+    const rows = allRows.filter((r) => r.group === 'audit');
     let matched = 0;
     rows.forEach((r) => {
       r.errors.forEach((k) => { counts[k] = (counts[k] || 0) + 1; });
@@ -141,6 +171,7 @@ CS.reconcile = (function () {
       matched,
       withErrors: rows.length - matched,
       counts,
+      groups,
       matchRate: rows.length ? matched / rows.length : 0,
     };
   }

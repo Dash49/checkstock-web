@@ -87,12 +87,13 @@ CS.ui.detail = (function () {
           <dt>item_id</dt><dd class="mono">${f.esc(s.itemId)}</dd>
           <dt>model_id</dt><dd class="mono">${s.modelId ? f.esc(s.modelId) : '— (ไม่มีตัวเลือก)'}</dd>
           <dt>SKU</dt><dd class="mono">${s.sku ? f.esc(s.sku) : '(ว่าง)'}</dd>
-          <dt>ชื่อบนร้าน</dt><dd>${f.esc(s.displayName)}</dd>
+          <dt>ชื่อบนร้าน</dt><dd>${f.esc(s.itemName || s.displayName)}</dd>
+          <dt>ตัวเลือกสินค้า</dt><dd>${s.modelName ? f.esc(s.modelName) : '—'}</dd>
           <dt>ของที่ร้าน</dt><dd>${f.int(s.sellerStock)} ${f.esc(row.unit)}</dd>
           <dt>ถูกจองไว้</dt><dd>${f.int(s.reserved)}</dd>
           <dt>ฝากคลัง Shopee</dt><dd>${s.warehouseStock ? f.int(s.warehouseStock) + ' (ไม่นับ)' : '—'}</dd>
-          <dt>ที่ใช้เทียบ</dt><dd>${f.int(s.availableForCompare)}</dd>
-          <dt>ราคาขาย</dt><dd>${f.money(s.price)}</dd>
+          <dt>ที่ใช้เทียบ</dt><dd>${f.int(s.availableForCompare)}${s.availableForCompare === 0 ? ' · สินค้าหมด / ต้องเติมสต๊อก' : ''}</dd>
+          <dt>ราคาขาย</dt><dd>${f.money2(s.price)}</dd>
           <dt>แก้ล่าสุด</dt><dd>${f.dateTime(s.updateTime)}</dd>
         </dl>
       </div>`;
@@ -113,8 +114,9 @@ CS.ui.detail = (function () {
           <dt>SKU</dt><dd class="mono">${p.sku ? f.esc(p.sku) : '(ว่าง)'}</dd>
           <dt>บาร์โค้ด</dt><dd class="mono">${p.barcode ? f.esc(p.barcode) : '—'}</dd>
           <dt>ชื่อในระบบร้าน</dt><dd>${f.esc(p.name)}</dd>
-          <dt>คงเหลือ</dt><dd>${f.int(p.onHand)} ${f.esc(p.unit)}</dd>
-          <dt>ราคาขาย</dt><dd>${f.money(p.price)}</dd>
+          <dt>คงเหลือ</dt><dd>${f.int(p.onHand)} ${f.esc(p.unit)}${p.onHand === 0 ? ' · ของหมด' : ''}</dd>
+          <dt>ควรจะเป็น</dt><dd>${f.int(row.qty.posCompare)} (÷${CS.config.qtyDivisor} ปัดลง) · ค่าที่ควรตั้งใน Shopee</dd>
+          <dt>ราคา ระดับ 3</dt><dd>${f.money2(p.price)}</dd>
         </dl>
       </div>`;
   }

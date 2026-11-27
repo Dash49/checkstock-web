@@ -13,9 +13,11 @@ CS.ui.table = (function () {
     { key: 'skuShopee',   label: 'SKU Shopee',    cls: 'mono-cell', sortable: true },
     { key: 'nameMain',    label: 'ชื่อ หลัก',      cls: 'name-cell', sortable: true },
     { key: 'nameShopee',  label: 'ชื่อ Shopee',    cls: 'name-cell', sortable: true },
-    { key: 'qtyMain',     label: 'จำนวน หลัก',    cls: 'right num', sortable: true },
-    { key: 'qtyShopee',   label: 'จำนวน Shopee',  cls: 'right num', sortable: true },
-    { key: 'priceMain',   label: 'ราคา หลัก',     cls: 'right num', sortable: true },
+    { key: 'variation',   label: 'ตัวเลือกสินค้า',  cls: 'name-cell', sortable: true },
+    { key: 'qtyMain',     label: 'สต๊อกหลัก',      cls: 'right num', sortable: true },
+    { key: 'qtyTarget',   label: 'ควรจะเป็น (÷3)', cls: 'right num', sortable: true },
+    { key: 'qtyShopee',   label: 'สต๊อก Shopee',   cls: 'right num', sortable: true },
+    { key: 'priceMain',   label: 'ราคา หลัก (ระดับ 3)', cls: 'right num', sortable: true },
     { key: 'priceShopee', label: 'ราคา Shopee',   cls: 'right num', sortable: true },
     { key: 'errors',      label: 'ปัญหา',          cls: '',          sortable: true },
   ];
@@ -49,9 +51,11 @@ CS.ui.table = (function () {
   function render(state) {
     renderHead(state);
     const rows = CS.store.visibleRows();
-    countEl.textContent = rows.length === state.result.rows.length
+    /* นับเทียบกับจำนวนในหมวดที่เลือกอยู่ ไม่ใช่ทุกหมวดรวมกัน */
+    const groupTotal = state.result.rows.filter((r) => r.group === state.filters.group).length;
+    countEl.textContent = rows.length === groupTotal
       ? `${CS.fmt.int(rows.length)} รายการ`
-      : `${CS.fmt.int(rows.length)} จาก ${CS.fmt.int(state.result.rows.length)} รายการ`;
+      : `${CS.fmt.int(rows.length)} จาก ${CS.fmt.int(groupTotal)} รายการ`;
 
     if (!rows.length) {
       bodyEl.innerHTML = `<tr><td colspan="${COLUMNS.length}"><div class="empty">
@@ -88,7 +92,33 @@ CS.ui.table = (function () {
       : `<span${mismatch ? ' style="color:var(--bad)"' : ''}>${f.int(v)}</span>`;
     const moneyCell = (v, mismatch) => (v === null || v === undefined)
       ? dash
-      : `<span${mismatch ? ' style="color:var(--bad)"' : ''}>${f.money(v)}</span>`;
+      : `<span${mismatch ? ' style="color:var(--bad)"' : ''}>${f.money2(v)}</span>`;
+    /* ชื่อแสดงไว้เทียบด้วยตาเท่านั้น ไม่ระบายสีว่าตรง/ไม่ตรง */
+    const nameCell = (v) => (v ? f.esc(v) : dash);
+    /* ป้ายเตือนเมื่อสต๊อกเป็น 0 */
+    const zeroPill = (text) => `<br><span class="pill" data-tone="bad" style="margin-top:.2rem">${f.esc(text)}</span>`;
+    const qtyMismatch = has('QTY_MISMATCH');
+    const mainQtyCell = (r.qty.pos === null || r.qty.pos === undefined)
+      ? dash
+      : numCell(r.qty.pos, false) + (r.qty.pos === 0 ? zeroPill('ของหมด') : '');
+    /* ค่าที่ควรตั้งใน Shopee = สต๊อกหลัก ÷ 3 ปัดลง */
+    const targetCell = (r.qty.posCompare === null || r.qty.posCompare === undefined)
+      ? dash
+      : `<b title="สต๊อกหลัก ÷ ${CS.config.qtyDivisor} ปัดเศษลง · ตั้งค่านี้ใน Shopee">${f.int(r.qty.posCompare)}</b>`;
+    /* ส่วนต่างราคา = Shopee − หลัก (คิดเป็นสตางค์ กันทศนิยมเพี้ยน) */
+    const priceDiffLine = (() => {
+      if (!r.price.pos || !r.price.shopee) return '';
+      const satang = Math.round((r.price.shopee - r.price.pos) * 100);
+      if (!satang) return '';
+      const txt = (satang > 0 ? '+' : '−') + (Math.abs(satang) / 100).toFixed(2);
+      const bad = has('PRICE_MISMATCH');
+      return `<br><span style="font-size:.75rem;color:${bad ? 'var(--bad)' : 'var(--muted)'}"
+                   title="ราคา Shopee − ราคาหลัก (ระดับ 3)">${txt}</span>`;
+    })();
+    const shopeeQtyCell = (r.qty.shopee === null || r.qty.shopee === undefined)
+      ? dash
+      : numCell(r.qty.shopee, qtyMismatch) +
+        (r.qty.shopee === 0 ? zeroPill('สินค้าหมด / ต้องเติมสต๊อก') : '');
 
     const errorPills = r.errors.length
       ? r.errors.map((k) => `<span class="pill" data-tone="${CS.TAGS[k].tone}" style="margin-right:.25rem">${f.esc(CS.TAGS[k].label)}</span>`).join('')
@@ -99,12 +129,14 @@ CS.ui.table = (function () {
           aria-selected="${selectedKey === r.key}">
         <td class="mono-cell">${textCell(r.sku.pos, has('SKU_MISMATCH'))}</td>
         <td class="mono-cell">${textCell(r.sku.shopee, has('SKU_MISMATCH'))}</td>
-        <td class="name-cell">${textCell(r.name.pos, has('NAME_MISMATCH'))}</td>
-        <td class="name-cell">${textCell(r.name.shopee, has('NAME_MISMATCH'))}</td>
-        <td class="right num">${numCell(r.qty.pos, has('QTY_MISMATCH'))}</td>
-        <td class="right num">${numCell(r.qty.shopee, has('QTY_MISMATCH'))}</td>
+        <td class="name-cell">${nameCell(r.name.pos)}</td>
+        <td class="name-cell">${nameCell(r.name.shopee)}</td>
+        <td class="name-cell">${nameCell(r.variation)}</td>
+        <td class="right num">${mainQtyCell}</td>
+        <td class="right num">${targetCell}</td>
+        <td class="right num">${shopeeQtyCell}</td>
         <td class="right num">${moneyCell(r.price.pos, has('PRICE_MISMATCH'))}</td>
-        <td class="right num">${moneyCell(r.price.shopee, has('PRICE_MISMATCH'))}</td>
+        <td class="right num">${moneyCell(r.price.shopee, has('PRICE_MISMATCH'))}${priceDiffLine}</td>
         <td>${errorPills}</td>
       </tr>`;
   }
@@ -116,12 +148,17 @@ CS.ui.table = (function () {
       { key: 'sku.shopee',   label: 'SKU Shopee' },
       { key: 'name.pos',     label: 'ชื่อ หลัก' },
       { key: 'name.shopee',  label: 'ชื่อ Shopee' },
-      { key: 'qty.pos',      label: 'จำนวน หลัก' },
-      { key: 'qty.shopee',   label: 'จำนวน Shopee' },
-      { key: 'price.pos',    label: 'ราคา หลัก' },
+      { key: 'variation',    label: 'ตัวเลือกสินค้า' },
+      { key: 'qty.pos',      label: 'สต๊อกหลัก' },
+      { key: 'qty.posCompare', label: 'ควรจะเป็น (สต๊อกหลัก ÷3 ปัดลง)' },
+      { key: 'qty.shopee',   label: 'สต๊อก Shopee' },
+      { key: 'stockAlert',   label: 'แจ้งเตือนสต๊อก' },
+      { key: 'price.pos',    label: 'ราคา หลัก (ระดับ 3)' },
       { key: 'price.shopee', label: 'ราคา Shopee' },
+      { key: 'priceDiff',    label: 'ส่วนต่างราคา (Shopee − หลัก)' },
       { key: 'errorsText',   label: 'ปัญหา' },
       { key: 'matchedBy',    label: 'วิธีจับคู่' },
+      { key: 'groupText',    label: 'หมวด' },
     ];
   }
 

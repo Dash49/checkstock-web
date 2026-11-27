@@ -88,8 +88,11 @@ CS.ui = CS.ui || {};
     CS.ui.statusbar.mount($('#statusBar'), $('#statusLegend'));
     CS.ui.filters.mount({
       search: $('#search'),
+      groups: $('#groupTabs'),
       chipset: $('#statusChips'),
       onlyProblems: $('#onlyProblems'),
+      onlyRestock: $('#onlyRestock'),
+      restockCount: $('#restockCount'),
       clear: $('#clearFilters'),
     });
     CS.ui.table.mount({ head: $('#tableHead'), body: $('#tableBody'), count: $('#rowCount') });
@@ -106,6 +109,11 @@ CS.ui = CS.ui || {};
       ],
       exportBtn: $('#exportCsv'),
       resetBtn: $('#resetMock'),
+    });
+
+    CS.ui.feedback.mount({
+      open: $('#feedbackOpen'), dialog: $('#feedbackDialog'), form: $('#feedbackForm'),
+      cancel: $('#feedbackCancel'), error: $('#feedbackError'), issuesLink: $('#feedbackIssues'),
     });
 
     CS.store.subscribe(renderMeta);

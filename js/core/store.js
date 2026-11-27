@@ -19,7 +19,7 @@ CS.store = (function () {
     /* ประวัติการเช็ค (จำลองการเก็บย้อนหลัง) */
     history: [],
     /* ตัวกรองหน้าจอ */
-    filters: { q: '', tags: new Set(), onlyProblems: false },
+    filters: { q: '', tags: new Set(), onlyProblems: false, onlyRestock: false, group: 'audit' },
     /* การเรียงตาราง */
     sort: { key: 'priority', dir: 'asc' },
     /* แถวที่เปิดดูรายละเอียดอยู่ */
@@ -96,13 +96,24 @@ CS.store = (function () {
 
   function setOnlyProblems(v) { state.filters.onlyProblems = !!v; emit(); }
 
+  /** เฉพาะรายการที่ต้องเติมสต๊อก: Shopee เหลือ 0 แต่ "ควรจะเป็น" มากกว่า 0 (ร้านมีของให้เติม) */
+  function setOnlyRestock(v) { state.filters.onlyRestock = !!v; emit(); }
+
+  /** สลับหมวดที่แสดงในตาราง: audit / noSku / notListed */
+  function setGroup(g) {
+    if (!CS.GROUPS[g]) return;
+    state.filters.group = g;
+    state.filters.tags.clear();
+    emit();
+  }
+
   function setSort(key) {
     if (state.sort.key === key) {
       state.sort.dir = state.sort.dir === 'asc' ? 'desc' : 'asc';
     } else {
       state.sort.key = key;
       state.sort.dir = (key === 'skuMain' || key === 'skuShopee' ||
-        key === 'nameMain' || key === 'nameShopee') ? 'asc' : 'desc';
+        key === 'nameMain' || key === 'nameShopee' || key === 'variation') ? 'asc' : 'desc';
     }
     emit();
   }
@@ -111,15 +122,17 @@ CS.store = (function () {
 
   /** แถวที่ผ่านตัวกรองแล้ว พร้อมเรียงตามที่เลือก */
   function visibleRows() {
-    const { q, tags, onlyProblems } = state.filters;
+    const { q, tags, onlyProblems, onlyRestock, group } = state.filters;
     const needle = q.trim().toLowerCase();
 
     let rows = state.result.rows.filter((r) => {
+      if (group && r.group !== group) return false;
       if (tags.size && !r.errors.some((e) => tags.has(e))) return false;
       if (onlyProblems && !r.errors.length) return false;
+      if (onlyRestock && !needsRestock(r)) return false;
       if (!needle) return true;
       const hay = [
-        r.sku.pos, r.sku.shopee, r.name.pos, r.name.shopee,
+        r.sku.pos, r.sku.shopee, r.name.pos, r.name.shopee, r.variation,
         r.pos && r.pos.barcode,
         r.shopee && r.shopee.itemId, r.shopee && r.shopee.modelId,
       ].filter(Boolean).join(' ').toLowerCase();
@@ -141,14 +154,22 @@ CS.store = (function () {
     return rows;
   }
 
+  /** ต้องเติมสต๊อก = Shopee เหลือ 0 และ ควรจะเป็น (สต๊อกหลัก ÷ 3 ปัดลง) มากกว่า 0 */
+  function needsRestock(r) {
+    return r.qty.shopee === 0 && r.qty.posCompare !== null &&
+      r.qty.posCompare !== undefined && r.qty.posCompare > 0;
+  }
+
   function sortValue(row, key) {
     switch (key) {
       case 'skuMain':     return row.sku.pos || '';
       case 'skuShopee':   return row.sku.shopee || '';
       case 'nameMain':    return row.name.pos || '';
       case 'nameShopee':  return row.name.shopee || '';
+      case 'variation':   return row.variation || '';
       case 'qtyMain':     return row.qty.pos;
       case 'qtyShopee':   return row.qty.shopee;
+      case 'qtyTarget':   return row.qty.posCompare;
       case 'priceMain':   return row.price.pos || 0;
       case 'priceShopee': return row.price.shopee || 0;
       case 'errors':      return row.errors.length;
@@ -164,7 +185,7 @@ CS.store = (function () {
   return {
     state, subscribe, emit,
     loadMock, setSource, recompute,
-    setQuery, toggleTag, clearTags, setOnlyProblems, setSort,
-    select, selectedRow, visibleRows,
+    setQuery, toggleTag, clearTags, setOnlyProblems, setOnlyRestock, setGroup, setSort,
+    select, selectedRow, visibleRows, needsRestock,
   };
 })();

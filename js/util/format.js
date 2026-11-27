@@ -31,6 +31,17 @@ CS.fmt = (function () {
     }).format(n);
   }
 
+  /** จำนวนเงินบาท 2 ตำแหน่ง เช่น ฿1,240.50 — ใช้ในตารางเทียบราคา ให้เห็นส่วนต่างหลักสตางค์ */
+  function money2(n) {
+    if (n === null || n === undefined || Number.isNaN(n)) return '—';
+    return new Intl.NumberFormat(locale(), {
+      style: 'currency',
+      currency: (CS.config && CS.config.currency) || 'THB',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(n);
+  }
+
   /** วันเวลาแบบสั้น เช่น 25 ส.ค. 09:32 */
   function dateTime(value) {
     if (!value) return '—';
@@ -68,5 +79,5 @@ CS.fmt = (function () {
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  return { int, signed, money, dateTime, ago, normSku, esc };
+  return { int, signed, money, money2, dateTime, ago, normSku, esc };
 })();

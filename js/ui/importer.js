@@ -111,6 +111,14 @@ CS.ui.importer = (function () {
     const flat = rows.map((r) => Object.assign({}, r, {
       errorsText: r.errors.length ? r.errors.map((k) => CS.TAGS[k].label).join(' | ') : 'ตรงกัน',
       matchedBy: r.matchedBy,
+      groupText: CS.GROUPS[r.group] ? CS.GROUPS[r.group].label : r.group,
+      priceDiff: (r.price.pos && r.price.shopee)
+        ? (Math.round((r.price.shopee - r.price.pos) * 100) / 100).toFixed(2)
+        : '',
+      stockAlert: [
+        r.qty.pos === 0 ? 'ของหมด' : '',
+        r.qty.shopee === 0 ? 'สินค้าหมด / ต้องเติมสต๊อก' : '',
+      ].filter(Boolean).join(' | '),
     }));
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
     CS.csv.download('เทียบสต็อก-' + stamp + '.csv',

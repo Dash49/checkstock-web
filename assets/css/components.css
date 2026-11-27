@@ -352,3 +352,42 @@ ul.reasons li::marker { color: var(--accent); }
   color: var(--muted);
 }
 .meta-row b { color: var(--ink-soft); font-weight: 500; }
+
+/* ---------- ฟอร์มแจ้งปัญหา (dialog) ---------- */
+.modal {
+  border: 1px solid var(--rule);
+  border-radius: var(--r-lg);
+  padding: 0;
+  width: min(560px, calc(100vw - 2rem));
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg);
+}
+.modal::backdrop { background: rgba(16, 32, 42, .45); }
+.modal__body { display: flex; flex-direction: column; gap: .8rem; padding: 1.2rem 1.25rem; }
+.modal__hint { font-size: .8rem; color: var(--muted); margin: 0; }
+.modal__types { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.modal__types legend { margin-bottom: .35rem; }
+.modal__types .chip-toggle input { margin: 0; accent-color: var(--accent); }
+.modal__types .chip-toggle:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+.modal__field { display: flex; flex-direction: column; gap: .3rem; }
+.modal__field input,
+.modal__field textarea {
+  font: inherit;
+  font-size: .88rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-sm);
+  padding: .5rem .6rem;
+  resize: vertical;
+}
+.modal__field input:focus,
+.modal__field textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.modal__error { color: var(--bad); font-size: .82rem; margin: 0; }
+.modal__actions { display: flex; align-items: center; gap: .5rem; padding-top: .3rem; }
+.modal__actions .spacer { flex: 1; }

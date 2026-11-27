@@ -18,6 +18,21 @@ CS.config = {
   /* นับ shopee_stock (ของฝากคลัง Shopee) รวมในการเทียบหรือไม่ — ปกติต้องเป็น false */
   includeShopeeWarehouseStock: false,
 
+  /* จำนวนหลัก (จากรายงานสต๊อก) หารด้วยค่านี้ก่อน แล้วปัดเศษลง (floor) จึงนำไปเทียบกับสต๊อก Shopee */
+  qtyDivisor: 3,
+
+  /* ราคาสองฝั่งต่างกัน "น้อยกว่า" ค่านี้ (บาท) ถือว่าตรงกัน / ตั้งแต่ค่านี้ขึ้นไปถือว่าราคาไม่ตรง */
+  priceTolerance: 1,
+
+  /* เวอร์ชันของเว็บ — แนบไปกับเรื่องที่แจ้ง ให้รู้ว่าเจอปัญหาในเวอร์ชันไหน
+     (ปรับทุกครั้งที่อัปเดตเว็บ รูปแบบ YYYY-MM-DD.N) */
+  version: '2026-11-27.1',
+
+  /* ระบบแจ้งปัญหา / ขอแก้ไข — เก็บเป็น GitHub Issue ในรีโปนี้ */
+  feedback: {
+    repo: 'Dash49/checkstock-web',
+  },
+
   currency: 'THB',
   locale: 'th-TH',
   timezone: 'Asia/Bangkok',
@@ -30,10 +45,18 @@ CS.TAGS = {
   NO_SKU:            { key: 'NO_SKU',            label: 'ไม่มี SKU',         tone: 'bad',  order: 3, desc: 'ฝั่งใดฝั่งหนึ่งไม่ได้กรอก SKU ไว้' },
   DUP_SKU:           { key: 'DUP_SKU',           label: 'SKU ซ้ำ',           tone: 'bad',  order: 4, desc: 'SKU เดียวกันถูกใช้มากกว่าหนึ่งรายการ จับคู่ให้อัตโนมัติไม่ได้' },
   SKU_MISMATCH:      { key: 'SKU_MISMATCH',      label: 'SKU ไม่ตรงกัน',     tone: 'warn', order: 5, desc: 'จับคู่รายการนี้ได้ แต่ตัว SKU ที่กรอกไว้สองฝั่งเขียนไม่เหมือนกันเป๊ะ ๆ (ตัวพิมพ์เล็กใหญ่/ช่องว่าง/พิมพ์ผิด) — เช็คว่าใส่ผิดหรือเปล่า' },
-  NAME_MISMATCH:     { key: 'NAME_MISMATCH',     label: 'ชื่อไม่ตรงกัน',     tone: 'warn', order: 6, desc: 'ชื่อสินค้าสองฝั่งไม่เหมือนกัน' },
-  QTY_MISMATCH:      { key: 'QTY_MISMATCH',      label: 'จำนวนไม่ตรงกัน',    tone: 'warn', order: 7, desc: 'จำนวนสินค้าสองฝั่งไม่เท่ากัน' },
-  PRICE_MISMATCH:    { key: 'PRICE_MISMATCH',    label: 'ราคาไม่ตรงกัน',     tone: 'warn', order: 8, desc: 'ราคาขายสองฝั่งไม่เท่ากัน' },
+  QTY_MISMATCH:      { key: 'QTY_MISMATCH',      label: 'จำนวนไม่ตรงกัน',    tone: 'warn', order: 7, desc: 'จำนวนหลัก ÷ 3 (ปัดเศษลง) ไม่เท่ากับสต๊อก Shopee' },
+  PRICE_MISMATCH:    { key: 'PRICE_MISMATCH',    label: 'ราคาไม่ตรงกัน',     tone: 'warn', order: 8, desc: 'ราคา Shopee ต่างจากราคาหลัก (ระดับ 3 สินเชื่อ Credit 30 วัน) ตั้งแต่ 1 บาทขึ้นไป' },
 };
+
+/* หมวดของรายการ — เฉพาะ "audit" (ตรวจร้าน) ที่นำมาคิดสัดส่วนบนหน้า Dashboard
+   อีกสองหมวดแยกไว้ดูต่างหาก ไม่นับรวมในตัวเลขสรุป/แถบสัดส่วน */
+CS.GROUPS = {
+  audit:     { key: 'audit',     label: 'ตรวจร้าน',                      desc: 'รายการ Shopee ที่มี SKU — นำมาคิดสัดส่วนบนหน้า Dashboard' },
+  noSku:     { key: 'noSku',     label: 'ยกเลิกขาย / ยังไม่วางขาย',     desc: 'รายการ Shopee ที่ไม่มี SKU — แยกไว้ ไม่นำมาคิดสัดส่วน' },
+  notListed: { key: 'notListed', label: 'สินค้ายังไม่ลงขาย',             desc: 'มีในสต๊อกหลัก แต่ไม่พบใน Shopee — เก็บไว้เป็นฐานข้อมูลเผื่อลงขาย ไม่นำมาคิดสัดส่วน' },
+};
+CS.GROUP_ORDER = ['audit', 'noSku', 'notListed'];
 
 CS.TAG_ORDER = Object.values(CS.TAGS)
   .sort((a, b) => a.order - b.order)
